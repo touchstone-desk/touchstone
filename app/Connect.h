@@ -106,6 +106,18 @@ struct Cable {
     NSData *json = [NSJSONSerialization dataWithJSONObject:message options:NSJSONWritingWithoutEscapingSlashes error:nil];
     return json.length<=510 && send(json);
   }
+  // What this device is called, such as "Sam's Touchstone". Kept beside the notes.
+  void learnName(NSURL *folder) {
+    send([@"NAME?" dataUsingEncoding:NSASCIIStringEncoding]);
+    for (NSDate *limit=[NSDate dateWithTimeIntervalSinceNow:2];limit.timeIntervalSinceNow>0;) {
+      NSString *line = read(1);
+      if ([line hasPrefix:@"SLATE PAIR "]) return; // an older device without a name
+      if (![line hasPrefix:@"SLATE NAME "]) continue;
+      NSString *name = plainText([line substringFromIndex:11]);
+      if (name.length<=40) [name writeToURL:[folder URLByAppendingPathComponent:@"name.txt"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
+      return;
+    }
+  }
   // The networks it already knows, those in range first.
   NSArray<NSString *> *networks() {
     NSMutableArray *near = [NSMutableArray array], *others = [NSMutableArray array];
@@ -151,6 +163,7 @@ static NSString *connectDevice(NSString *network, NSString *password, NSURL *fol
   progress(@"Finding your Touchstone…");
   Cable cable;
   if ((problem=cable.open())) return problem;
+  cable.learnName(folder);
   if (!cable.send(@{@"cmd":@"pair",@"ssid":network,@"password":password,@"host":address,@"key":key})) return @"That network name or password is too long.";
   progress(@"Sending your Wi-Fi details…");
   bool saved = false, joined = false, linked = false;
@@ -263,7 +276,7 @@ static NSString *savedPassword(NSString *network) {
   self.go.enabled = NO;
   dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0),^{
     NSArray *known = @[];
-    { Cable cable; if (!cable.open()) known = cable.networks(); }
+    { Cable cable; if (!cable.open()) { cable.learnName(self.folder); known = cable.networks(); } }
     dispatch_async(dispatch_get_main_queue(),^{
       self.working = NO;
       self.known = known;

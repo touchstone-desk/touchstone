@@ -41,10 +41,11 @@ The screen is 800 × 480, measured from the top left. Whole numbers only. Later 
 ## Your notes and agents
 
 ```js
-const {readNotes, readAgents, liveMark} = require('./notes.cjs')
+const {readNotes, readAgents, title, liveMark} = require('./notes.cjs')
 const {wrap, fit, clip, measure} = require('./text.cjs')
 ```
 
+- `title()` gives the display's own name, for the top of the screen.
 - `readNotes()` gives open notes, oldest first: `{id, text, days, now}`.
 - `readAgents()` gives agent updates, those that need you first: `{id, name, state, detail, waiting, since}`.
 - Put `hit(0,0,1,1,liveMark(__filename),'design')` on the home page to have the app keep the device up to date as notes change.

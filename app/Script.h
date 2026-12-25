@@ -29,6 +29,11 @@ static NSData *compileDesign(NSURL *file, NSURL *folder, NSArray *commands, NSSt
     return @{@"text":[NSString stringWithContentsOfURL:notes encoding:NSUTF8StringEncoding error:nil] ?: @"",
              @"saved":@(1000*(saved ?: NSDate.date).timeIntervalSince1970)};
   };
+  js[@"touchstone"][@"name"] = ^NSString *{
+    NSString *name = [NSString stringWithContentsOfURL:[folder URLByAppendingPathComponent:@"name.txt"] encoding:NSUTF8StringEncoding error:nil];
+    name = [name stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    return name.length ? plainText(name) : @"Touchstone";
+  };
   js[@"touchstone"][@"fingerprint"] = ^NSString *(NSString *name) { return sha256(js[@"__source"] ? [js[@"__source"] callWithArguments:@[name]].toString : @""); };
   [js evaluateScript:@"var __ready={};function require(name){if(__ready[name])return __ready[name].exports;"
     "var text=__source(name);if(typeof text!=='string')throw Error('Cannot find '+name);"

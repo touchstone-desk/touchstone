@@ -163,6 +163,15 @@ static void runTests() {
     }
     previous = json;
   }
+  // The display's own name heads the screen, however long or unusual it is.
+  for (NSString *name in @[@"Zoë’s Touchstone",[@"" stringByPaddingToLength:40 withString:@"W" startingAtIndex:0],@""]) {
+    [name writeToURL:[folder URLByAppendingPathComponent:@"name.txt"] atomically:YES encoding:NSUTF8StringEncoding error:nil];
+    NSData *json = compileDesign(own,folder,nil,&problem);
+    assert(json && encodeDesign(json,&problem));
+    NSString *text = [[NSString alloc] initWithData:json encoding:NSUTF8StringEncoding];
+    if ([name hasPrefix:@"Zo"]) assert([text containsString:@"Zoe's Touchstone"]);
+    if (!name.length) assert([text containsString:@"\"value\":\"Touchstone\""]);
+  }
   // The key is made once, private to this user.
   NSString *key = pairKey(folder,true);
   assert(key.length==64 && [pairKey(folder,true) isEqual:key]);

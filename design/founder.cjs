@@ -1,4 +1,6 @@
 // Both orientations use the same controls and state keys.
+const {title: ownName} = require('./notes.cjs')
+const {clip} = require('./text.cjs')
 module.exports = ({w,h,portrait:p,page,box,text,line,hit}) => {
   const ink='#101216', panel='#202329', white='#f6f6f2', mute='#b3b7bf'
   const lime='#d0f678', violet='#cdc3ff', coral='#ff9974', blue='#90baff'
@@ -12,8 +14,9 @@ module.exports = ({w,h,portrait:p,page,box,text,line,hit}) => {
       hit(0,0,w-110,62,'go:home')
     } else {
       for (let i=0;i<3;i++) line([[24+i*9,39],[31+i*9,22]],lime,5)
-      text(64,15,180,'Touchstone',24,white)
-      text(w-294,21,170,'{date}',18,mute,'right')
+      const name=clip(ownName(),24,p?w-190:430)
+      text(64,15,p?w-190:430,name,24,white)
+      if (!p) text(w-294,21,170,'{date}',18,mute,'right')
     }
     text(w-110,15,90,'{clock}',24,white,'right')
   }

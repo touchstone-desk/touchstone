@@ -37,4 +37,7 @@ function readAgents() {
 // only while the version it last sent is the one showing.
 const liveMark = file => 'toggle:design-'+touchstone.fingerprint(file).slice(0,8)
 
-module.exports = {readNotes,readAgents,liveMark,plain}
+// What this display is called, such as Sam's Touchstone
+const title = () => plain(touchstone.name())
+
+module.exports = {readNotes,readAgents,title,liveMark,plain}

@@ -196,6 +196,8 @@ class AgentTests(Case):
 class CableTests(unittest.TestCase):
     """The app's side of connecting a device by cable, against a scripted device."""
 
+    name = "SLATE NAME Zo\u00eb\u2019s Touchstone\r\n".encode()
+
     def connect(self, after_pair, network="Home \u2019s Wi-Fi", password='p"a/ss\\word1', noise=b"", mode=()):
         ours, theirs = pty.openpty()
         tty.setraw(theirs)
@@ -213,6 +215,8 @@ class CableTests(unittest.TestCase):
                     line, data = data.split(b"\n", 1)
                     if line == b"ID?":
                         os.write(ours, noise + b"SLATE ID aabbccddeeff\r\n")
+                    elif line == b"NAME?":
+                        os.write(ours, self.name)
                     elif line:
                         self.sent = line
                         for reply in after_pair:
@@ -224,6 +228,8 @@ class CableTests(unittest.TestCase):
             run = subprocess.run([APP, "--test-connect", *mode], input=f"{network}\n{password}\n", env=env, capture_output=True, text=True, timeout=90)
             key = Path(folder) / "pair.key"
             self.key = key.read_text() if key.exists() else None
+            name = Path(folder) / "name.txt"
+            self.learned = name.read_text() if name.exists() else None
         finished.set(); worker.join()
         os.close(ours); os.close(theirs)
         return run.stdout.strip().splitlines()
@@ -238,6 +244,12 @@ class CableTests(unittest.TestCase):
         self.assertRegex(sent["host"], r"^\d+\.\d+\.\d+\.\d+$")
         self.assertLessEqual(len(self.sent), 511)
         self.assertNotIn("word1", "\n".join(lines))
+        self.assertEqual("Zoe's Touchstone", self.learned)
+
+    def test_an_older_device_without_a_name_still_connects(self):
+        self.name = b"SLATE PAIR ERROR\r\n"
+        self.assertEqual("Connected", self.connect([b"SLATE PAIR OK", b"SLATE WIFI UP", b"SLATE LINK UP", b"SLATE ACK 1"])[-1])
+        self.assertIsNone(self.learned)
 
     def test_networks_are_listed_and_added(self):
         replies = ["SLATE NETWORK - Far away".encode(), "SLATE NETWORK * Caf\u00e9 Home".encode(), b"SLATE NETWORKS 2"]
