@@ -118,7 +118,7 @@ static void setOrientation(bool portrait) {
 @property NSString *selected;
 @property BOOL portrait;
 @property(copy) void (^publishResult)(NSString *status);
-@property(copy) void (^connect)(void);
+@property(copy) void (^connect)(BOOL adding);
 @property NSTimer *refreshTimer;
 @property BOOL refreshing, refreshAgain;
 @property (readonly) BOOL showsNotes;
@@ -209,7 +209,7 @@ static void setOrientation(bool portrait) {
     [NSString stringWithFormat:@"claude mcp add --scope user touchstone -- \"%@\" --mcp",path]
     say:@"Copied. Run it once in Terminal, then ask your agent to post to your Touchstone."];
 }
-- (void)connectDevice:(id)sender { [self.window makeKeyAndOrderFront:nil]; self.connect(); }
+- (void)connectDevice:(NSMenuItem *)sender { [self.window makeKeyAndOrderFront:nil]; self.connect(sender.tag==1); }
 - (void)toggleLogin:(NSMenuItem *)sender {
   SMAppService *service = SMAppService.mainAppService;
   if (service.status==SMAppServiceStatusEnabled) [service unregisterAndReturnError:nil];
@@ -320,9 +320,26 @@ static int runCommand(NSArray<NSString *> *words) {
     std::string network, password;
     std::getline(std::cin,network);
     std::getline(std::cin,password);
+    if (words.count>2) { // list, or add
+      NSString *result = nil;
+      if ([words[2] isEqual:@"add"]) result = addNetwork(@(network.c_str()),@(password.c_str()));
+      else { Cable cable; result = cable.open(); for (NSString *name in result ? @[] : cable.networks()) puts(name.UTF8String); }
+      puts(result ? result.UTF8String : "Done");
+      return result!=nil;
+    }
     NSString *result = connectDevice(@(network.c_str()),@(password.c_str()),folder,^(NSString *stage) { puts(stage.UTF8String); });
     puts(result ? result.UTF8String : "Connected");
     return result!=nil;
+  }
+  if ([command isEqual:@"--picture-window"] && words.count>3) { // connect or add, for checking the layout
+    NSApp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameAqua];
+    NSWindow *parent = [[NSWindow alloc] initWithContentRect:NSMakeRect(0,0,600,500) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
+    ConnectSheet *sheet = [ConnectSheet new];
+    [sheet showOn:parent adding:[words[3] isEqual:@"add"]];
+    NSView *view = sheet.sheet.contentView;
+    NSBitmapImageRep *image = [view bitmapImageRepForCachingDisplayInRect:view.bounds];
+    [view cacheDisplayInRect:view.bounds toBitmapImageRep:image];
+    return [[image representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToFile:words[2] atomically:YES] ? 0 : 1;
   }
   if ([command isEqual:@"--test"]) { runTests(); return 0; }
   if ([command isEqual:@"--test-link"] || [command isEqual:@"--test-agent"]) { // drive these from tests, in a temporary folder
@@ -415,6 +432,7 @@ int main(int argc, const char **argv) {
     };
     NSMenu *app = menu(@"Touchstone");
     add(app,@"Connect a Touchstone…",controller,@selector(connectDevice:),@"k");
+    add(app,@"Add a Wi-Fi network to it…",controller,@selector(connectDevice:),@"").tag = 1;
     add(app,@"Open when I log in",controller,@selector(toggleLogin:),@"");
     [app addItem:NSMenuItem.separatorItem];
     [app addItemWithTitle:@"Quit Touchstone" action:@selector(terminate:) keyEquivalent:@"q"];
@@ -442,7 +460,7 @@ int main(int argc, const char **argv) {
       controller.window.title = on ? @"Touchstone · Connected" : [event isEqual:@"unavailable"] ?
         @"Touchstone · Another copy is running" : @"Touchstone · Looking for your device";
     };
-    controller.connect = ^{ [connect showOn:controller.window]; };
+    controller.connect = ^(BOOL adding) { [connect showOn:controller.window adding:adding]; };
     connect.began = ^{ [link start]; };
     connect.finished = ^{
       [controller showLayout:@"custom"];
@@ -467,7 +485,7 @@ int main(int argc, const char **argv) {
     } else controller.status.stringValue = @"Your notes file can’t be read, so nothing will be changed.";
     [controller.window makeKeyAndOrderFront:nil];
     [NSApp activateIgnoringOtherApps:YES];
-    if (!pairKey(folder,false)) [connect showOn:controller.window];
+    if (!pairKey(folder,false)) [connect showOn:controller.window adding:NO];
     [NSApp run];
   }
 }

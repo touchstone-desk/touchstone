@@ -17,6 +17,8 @@ The Mac app for your Touchstone, the small touch display on your desk. Type a th
 
 When it says **Connected**, unplug it and put it anywhere with power. Use the 2.4 GHz network if your router shows two. If macOS asks, allow Touchstone to accept connections and use your local network.
 
+**Moving house, or using it in two places?** Plug it in and choose **Touchstone → Add a Wi-Fi network to it**. It holds five and joins whichever it can find.
+
 Needs macOS 13 or later, on an Apple or Intel Mac. Run the same line again to update.
 
 ## Use it

@@ -193,7 +193,7 @@ class AgentTests(Case):
 class CableTests(unittest.TestCase):
     """The app's side of connecting a device by cable, against a scripted device."""
 
-    def connect(self, after_pair, network="Home \u2019s Wi-Fi", password='p"a/ss\\word1', noise=b""):
+    def connect(self, after_pair, network="Home \u2019s Wi-Fi", password='p"a/ss\\word1', noise=b"", mode=()):
         ours, theirs = pty.openpty()
         tty.setraw(theirs)
         self.sent = None
@@ -218,8 +218,9 @@ class CableTests(unittest.TestCase):
         worker.start()
         with tempfile.TemporaryDirectory() as folder:
             env = dict(os.environ, TOUCHSTONE_FOLDER=folder, TOUCHSTONE_CABLE=os.ttyname(theirs))
-            run = subprocess.run([APP, "--test-connect"], input=f"{network}\n{password}\n", env=env, capture_output=True, text=True, timeout=90)
-            self.key = (Path(folder) / "pair.key").read_text()
+            run = subprocess.run([APP, "--test-connect", *mode], input=f"{network}\n{password}\n", env=env, capture_output=True, text=True, timeout=90)
+            key = Path(folder) / "pair.key"
+            self.key = key.read_text() if key.exists() else None
         finished.set(); worker.join()
         os.close(ours); os.close(theirs)
         return run.stdout.strip().splitlines()
@@ -234,6 +235,15 @@ class CableTests(unittest.TestCase):
         self.assertRegex(sent["host"], r"^\d+\.\d+\.\d+\.\d+$")
         self.assertLessEqual(len(self.sent), 511)
         self.assertNotIn("word1", "\n".join(lines))
+
+    def test_networks_are_listed_and_added(self):
+        replies = ["SLATE NETWORK - Far away".encode(), "SLATE NETWORK * Caf\u00e9 Home".encode(), b"SLATE NETWORKS 2"]
+        self.assertEqual(["Caf\u00e9 Home", "Far away", "Done"], self.connect(replies, mode=["list"]))
+        self.assertEqual(["Done"], self.connect([b"SLATE NETWORK OK"], mode=["add"]))
+        self.assertEqual({"cmd": "wifi", "ssid": "Home \u2019s Wi-Fi", "password": 'p"a/ss\\word1'}, json.loads(self.sent))
+        self.assertIn("room for five", self.connect([b"SLATE NETWORK ERROR"], mode=["add"])[-1])
+        self.assertIn("8 to 63", self.connect([], password="short", mode=["add"])[-1])
+        self.assertIsNone(self.key)
 
     def test_refusal_is_explained(self):
         self.assertIn("accept those details", self.connect([b"SLATE PAIR ERROR"])[-1])
