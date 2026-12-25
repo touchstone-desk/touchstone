@@ -1,0 +1,59 @@
+# Touchstone
+
+The Mac app for your Touchstone, the small touch display on your desk. Type a thought on your Mac and it stays in front of you until it's done.
+
+![The Touchstone dashboard with open notes, the note being worked on, a focus timer and agents](docs/screen.png)
+
+## Set it up
+
+1. Open **Terminal** and paste this line:
+
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/touchstone-desk/touchstone/main/install.sh | bash
+   ```
+
+2. Plug your Touchstone into your Mac with the cable it came with.
+3. Type your Wi-Fi name and password in the window that opens, then choose **Connect**.
+
+When it says **Connected**, unplug it and put it anywhere with power. Use the 2.4 GHz network if your router shows two. If macOS asks, allow Touchstone to accept connections and use your local network.
+
+Needs macOS 13 or later, on an Apple or Intel Mac. Run the same line again to update.
+
+## Use it
+
+- **Catch a thought.** Press **⌘D** anywhere, type a line and press Return.
+- **Close it.** Tick it in the app. It leaves the list after five seconds, so a slip can be undone.
+- **Pick what you're doing.** Click a note in the app and it moves to *Doing now*.
+- **Keep the app open.** Close its window if you like. Your Touchstone shows the last notes while your Mac sleeps.
+
+While Touchstone is open, ⌘D belongs to it, including in your browser. Ticks and picks made on the display itself stay there until the next update.
+
+## Hear from your agents
+
+Choose **Agents → Copy the command for Claude Code** (or Codex) in the app and run it once in Terminal. Then ask, for example:
+
+> When you finish or need me, post it to my Touchstone.
+
+An agent can add notes, post its status, preview a screen and ask you a yes or no question. It cannot read your notes. Putting a screen on the display always asks you first.
+
+## Make it yours
+
+Choose **Redesign with Claude…**, paste into Claude Code or Codex, and say what you want. Every change shows in the app. **Send to Touchstone** puts it on the display. See the [design guide](design/README.md).
+
+## Privacy
+
+Notes live in a file on your Mac and go straight to your Touchstone over your home network, encrypted with a key made during setup. There is no account, server or tracking. Your Wi-Fi password goes through the cable and is stored on the display.
+
+## Remove it
+
+Quit Touchstone and move it from Applications to the Bin. Notes and the key are in `~/Library/Application Support/Touchstone`, and your own design is in `~/Touchstone`.
+
+## Build it yourself
+
+```sh
+./build.sh
+build/Touchstone.app/Contents/MacOS/Touchstone --test
+python3 tests/test_app.py   # Python 3.13 or later
+```
+
+It uses [LVGL](https://lvgl.io) to draw exactly what the display draws.

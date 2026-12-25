@@ -1,0 +1,20 @@
+# Push a tag such as v1.0 to build, test and publish the app.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13'}
+      - run: ./build.sh
+      - run: build/Touchstone.app/Contents/MacOS/Touchstone --test
+      - run: python tests/test_app.py
+      - run: ./package.sh
+      - run: gh release create "$GITHUB_REF_NAME" build/Touchstone.zip build/Touchstone.zip.sha256 --title "Touchstone ${GITHUB_REF_NAME#v}" --notes "Install or update with the line in the README."
+        env: {GH_TOKEN: '${{ github.token }}'}
