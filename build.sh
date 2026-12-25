@@ -18,6 +18,6 @@ cp app/Info.plist "$app/"; cp -R design "$app/Resources/"; cp "$LVGL/LICENCE.txt
 [[ -f app/Touchstone.icns ]] && cp app/Touchstone.icns "$app/Resources/"
 clang++ $ARCHS $MIN "-ffile-prefix-map=$LVGL/=lvgl/" "-ffile-prefix-map=$PWD/=" -std=c++17 -fobjc-arc -O2 -Wall -DLV_CONF_PATH=\"touchstone_conf.h\" -Iconf -I"$LVGL" app/main.mm build/lvgl.a \
   -framework Cocoa -framework Carbon -framework Network -framework Security -framework JavaScriptCore \
-  -framework IOKit -framework CoreWLAN -framework ServiceManagement -o "$app/MacOS/Touchstone"
+  -framework IOKit -framework CoreWLAN -framework CoreLocation -framework ServiceManagement -o "$app/MacOS/Touchstone"
 codesign --force --sign "${SIGN_AS:--}" ${SIGN_AS:+--options runtime --timestamp} build/Touchstone.app
 echo "Built build/Touchstone.app"

@@ -17,7 +17,9 @@ main() {
   ditto -xk "$tmp/Touchstone.zip" "$tmp/app"
   codesign --verify --strict "$tmp/app/Touchstone.app" || { echo "The app is damaged. Nothing was changed."; exit 1; }
   if [[ -z "${TOUCHSTONE_TO:-}" ]] && pgrep -xq Touchstone; then
-    osascript -e 'quit app "Touchstone"' >/dev/null; for _ in {1..20}; do pgrep -xq Touchstone || break; sleep .25; done
+    osascript -e 'quit app "Touchstone"' >/dev/null 2>&1 || true
+    for _ in {1..20}; do pgrep -xq Touchstone || break; sleep .25; done
+    pkill -x Touchstone || true # an open window can refuse to quit; notes are already saved
   fi
   # Put the new copy beside the old one first, so a failure never leaves you with none.
   rm -rf "$place/.Touchstone.new"; ditto "$tmp/app/Touchstone.app" "$place/.Touchstone.new"

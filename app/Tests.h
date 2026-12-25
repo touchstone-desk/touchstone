@@ -179,6 +179,16 @@ static void runTests() {
     if ([name hasPrefix:@"Zo"]) assert([text containsString:@"Zoe's Touchstone"]);
     if (!name.length) assert([text containsString:@"\"value\":\"Touchstone\""]);
   }
+  // Plugging in a device offers to connect it, once, unless it joins by itself.
+  Offer fresh, known, joined;
+  assert(!fresh.due(true,false,false,10) && fresh.due(true,false,false,11) && !fresh.due(true,false,false,60));
+  assert(!fresh.due(false,false,false,61) && !fresh.due(true,false,false,62) && fresh.due(true,false,false,63));
+  assert(!known.due(true,false,true,10) && !known.due(true,false,true,20) && known.due(true,false,true,25));
+  assert(!joined.due(true,false,true,10) && !joined.due(true,true,true,16) && !joined.due(true,false,true,90));
+  NSArray *choices = networkChoices(@"Home",@[@"Cabin",@"Home"],@[@"Cafe",@"Cabin",@"Home"]), *expected = @[@"Home",@"Cabin",@"Cafe"];
+  assert([choices isEqual:expected]);
+  choices = networkChoices(nil,@[],@[]);
+  assert(!choices.count);
   // The key is made once, private to this user.
   NSString *key = pairKey(folder,true);
   assert(key.length==64 && [pairKey(folder,true) isEqual:key]);

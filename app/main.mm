@@ -69,6 +69,7 @@ static void setOrientation(bool portrait) {
   lv_display_set_resolution(display, canvasWidth, canvasHeight);
 }
 
+#include "Offer.h"
 #include "Tests.h"
 
 @interface DeskCanvas : NSView {
@@ -405,10 +406,10 @@ int main(int argc, const char **argv) {
       controller.status.stringValue = @"Saved.";
       return nil;
     }];
-    DeskRoot *root = [[DeskRoot alloc] initWithFrame:NSMakeRect(0, 0, 832, 606)];
+    DeskRoot *root = [[DeskRoot alloc] initWithFrame:NSMakeRect(0, 0, 832, 692)];
     root.wantsLayer = YES;
     root.layer.backgroundColor = [NSColor colorWithWhite:.12 alpha:1].CGColor;
-    controller.canvas = [[DeskCanvas alloc] initWithFrame:NSMakeRect(16, 90, 800, 480)];
+    controller.canvas = [[DeskCanvas alloc] initWithFrame:NSMakeRect(16, 176, 800, 480)];
     [root addSubview:controller.canvas];
     controller.window = [[NSWindow alloc] initWithContentRect:root.bounds
       styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable
@@ -430,9 +431,36 @@ int main(int argc, const char **argv) {
     buttonRow([choices arrayByAddingObject:controller.publishButton], NSMakeRect(16, 10, 620, 30), root);
     buttonRow(@[deskButton([@"New note   " stringByAppendingString:capture.shortcutLabel], capture, @selector(showCapture:), @"d"),
       deskButton(@"Redesign with Claude…", controller, @selector(copyPrompt:), @"p"),
-      deskButton(@"Edit my screen…", controller, @selector(editScreen:), @"e")], NSMakeRect(16, 46, 620, 30), root);
+      deskButton(@"Edit my screen…", controller, @selector(editScreen:), @"e")], NSMakeRect(16, 46, 700, 30), root);
+    // The first thing to do, and afterwards the first thing to know.
+    static NSView *card = [[NSView alloc] initWithFrame:NSMakeRect(16, 90, 800, 72)];
+    card.wantsLayer = YES;
+    card.layer.cornerRadius = 14;
+    [root addSubview:card];
+    static NSTextField *headline = [NSTextField labelWithString:@""], *advice = [NSTextField labelWithString:@""];
+    headline.frame = NSMakeRect(20, 37, 560, 24);
+    headline.font = [NSFont systemFontOfSize:17 weight:NSFontWeightSemibold];
+    advice.frame = NSMakeRect(20, 13, 560, 20);
+    advice.font = [NSFont systemFontOfSize:13];
+    static NSButton *join = deskButton(@"", controller, @selector(connectDevice:), @"k");
+    join.controlSize = NSControlSizeLarge;
+    join.frame = NSMakeRect(620, 18, 164, 36);
+    for (NSView *part in @[headline, advice, join]) [card addSubview:part];
+    static void (^showState)(BOOL) = ^(BOOL on) {
+      BOOL plugged = findDevice()!=nil;
+      headline.stringValue = on ? @"● Your Touchstone is connected" : @"Connect your Touchstone";
+      advice.stringValue = on ? @"It’s on your Wi-Fi and gets your notes and screens from this Mac." :
+        plugged ? @"Found it on the cable. Choose Connect to put it on your Wi-Fi." : @"Plug it into this Mac with its cable, then choose Connect.";
+      join.title = on ? @"Change Wi-Fi…" : @"Connect";
+      NSColor *ink = on ? NSColor.whiteColor : [NSColor colorWithSRGBRed:.063 green:.071 blue:.086 alpha:1];
+      headline.textColor = on ? [NSColor colorWithSRGBRed:.816 green:.965 blue:.471 alpha:1] : ink;
+      advice.textColor = [ink colorWithAlphaComponent:.8];
+      join.bezelColor = on ? nil : ink;
+      card.layer.backgroundColor = (on ? [NSColor colorWithWhite:.2 alpha:1] : [NSColor colorWithSRGBRed:.816 green:.965 blue:.471 alpha:1]).CGColor;
+    };
+    showState(NO);
     controller.status = [NSTextField labelWithString:@""];
-    controller.status.frame = NSMakeRect(16, 580, 800, 18);
+    controller.status.frame = NSMakeRect(16, 666, 800, 18);
     controller.status.font = [NSFont systemFontOfSize:12];
     controller.status.textColor = NSColor.secondaryLabelColor;
     [root addSubview:controller.status];
@@ -472,13 +500,23 @@ int main(int argc, const char **argv) {
     [menu(@"Window") addItemWithTitle:@"Close" action:@selector(performClose:) keyEquivalent:@"w"];
 
     // Show what the device was last asked to show. A new owner starts with their own screen.
+    if (const char *file = getenv("TOUCHSTONE_WINDOW_PICTURE")) dispatch_after(dispatch_time(DISPATCH_TIME_NOW,NSEC_PER_SEC*3/2),dispatch_get_main_queue(),^{
+      if (getenv("TOUCHSTONE_AS_CONNECTED")) showState(YES);
+      NSBitmapImageRep *image = [root bitmapImageRepForCachingDisplayInRect:root.bounds];
+      [root cacheDisplayInRect:root.bounds toBitmapImageRep:image];
+      [[image representationUsingType:NSBitmapImageFileTypePNG properties:@{}] writeToFile:@(file) atomically:YES];
+      exit(0);
+    });
     NSData *last = savedDesign(folder,@"layout.request") ?: savedDesign(folder,@"layout.applied");
     controller.customModified = [controller customDate];
     [controller showLayout:last.length==17 ? @"founder" : @"custom"];
     if (!controller.lastValid) [controller showLayout:@"founder"];
 
+    static BOOL connected = NO;
     link.changed = ^(NSString *event) {
       BOOL on = [@[@"connected",@"delivered",@"layout_applied",@"layout_rejected"] containsObject:event];
+      connected = on;
+      showState(on);
       controller.window.title = on ? @"Touchstone · Connected" : [event isEqual:@"unavailable"] ?
         @"Touchstone · Another copy is running" : @"Touchstone · Looking for your device";
     };
@@ -499,6 +537,15 @@ int main(int argc, const char **argv) {
       controller.status.stringValue = @"Connected. You can unplug it and put it anywhere with power.";
       [controller publish:nil];
     };
+    [NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer *) {
+      static Offer offer;
+      if (!connected) showState(NO); // the cable may have come or gone
+      if (controller.window.attachedSheet) return;
+      if (offer.due(findDevice()!=nil,connected,pairKey(folder,false)!=nil,nowSeconds())) {
+        [controller.window makeKeyAndOrderFront:nil];
+        [connect showOn:controller.window adding:NO];
+      }
+    }];
     __block unsigned ticks = 0;
     [NSTimer scheduledTimerWithTimeInterval:1./60 repeats:YES block:^(NSTimer *) {
       if (++ticks % 15 == 0) { tickLayout(); [controller pollCustom]; }

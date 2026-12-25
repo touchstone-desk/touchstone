@@ -6,10 +6,12 @@
   <key>CFBundleExecutable</key><string>Touchstone</string>
   <key>CFBundleIconFile</key><string>Touchstone</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>1.2</string>
-  <key>CFBundleVersion</key><string>3</string>
+  <key>CFBundleShortVersionString</key><string>1.3</string>
+  <key>CFBundleVersion</key><string>4</string>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSLocationUsageDescription</key><string>Only to show which Wi-Fi this Mac is on, so you can put your Touchstone on it. macOS counts that name as location. Nothing is stored or sent.</string>
+  <key>NSLocationWhenInUseUsageDescription</key><string>Only to show which Wi-Fi this Mac is on, so you can put your Touchstone on it. macOS counts that name as location. Nothing is stored or sent.</string>
   <key>NSLocalNetworkUsageDescription</key><string>Your Touchstone gets its notes from this Mac over your home Wi-Fi.</string>
   <key>NSBonjourServices</key><array><string>_touchstone._tcp</string></array>
 </dict></plist>

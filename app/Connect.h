@@ -1,4 +1,5 @@
 #pragma once
+#import <CoreLocation/CoreLocation.h>
 #import <CoreWLAN/CoreWLAN.h>
 #import <IOKit/IOKitLib.h>
 #import <IOKit/serial/IOSerialKeys.h>
@@ -135,7 +136,7 @@ struct Cable {
 
 static NSString *checkNetwork(NSString *network, NSString *password) {
   NSUInteger size = [network dataUsingEncoding:NSUTF8StringEncoding].length;
-  if (!size) return @"Type the Wi-Fi name.";
+  if (!size) return @"Choose your Wi-Fi from the list first, or type its name.";
   if (size>32) return @"A Wi-Fi name has at most 32 characters.";
   if (password.length && (password.length<8 || password.length>63)) return @"A Wi-Fi password has 8 to 63 characters.";
   return nil;
@@ -181,6 +182,25 @@ static NSString *connectDevice(NSString *network, NSString *password, NSURL *fol
     @"It joined your Wi-Fi but couldn’t reach this Mac. If macOS asks, allow Touchstone to accept connections and use your local network.";
 }
 
+// Networks this Mac has joined before. Names only.
+static NSArray<NSString *> *macNetworks() {
+  NSTask *task = [NSTask new];
+  task.executableURL = [NSURL fileURLWithPath:@"/usr/sbin/networksetup"];
+  task.arguments = @[@"-listpreferredwirelessnetworks",CWWiFiClient.sharedWiFiClient.interface.interfaceName ?: @"en0"];
+  NSPipe *pipe = [NSPipe pipe];
+  task.standardOutput = pipe;
+  task.standardError = NSFileHandle.fileHandleWithNullDevice;
+  if (![task launchAndReturnError:nil]) return @[];
+  NSString *text = [[NSString alloc] initWithData:[pipe.fileHandleForReading readDataToEndOfFile] encoding:NSUTF8StringEncoding];
+  [task waitUntilExit];
+  NSMutableArray *names = [NSMutableArray array];
+  for (NSString *line in [text componentsSeparatedByString:@"\n"]) {
+    if (![line hasPrefix:@"\t"]) continue; // the heading
+    NSString *name = [line stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+    if (name.length && [name dataUsingEncoding:NSUTF8StringEncoding].length<=32) [names addObject:name];
+  }
+  return [names sortedArrayUsingSelector:@selector(localizedStandardCompare:)];
+}
 // macOS shows its own dialog, and only the owner of this Mac can approve it.
 static NSString *savedPassword(NSString *network) {
   NSTask *task = [NSTask new];
@@ -195,7 +215,10 @@ static NSString *savedPassword(NSString *network) {
   return task.terminationStatus ? nil : [[[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] stringByTrimmingCharactersInSet:NSCharacterSet.newlineCharacterSet];
 }
 
-@interface ConnectSheet : NSObject <NSComboBoxDelegate>
+@interface ConnectSheet : NSObject <NSComboBoxDelegate, CLLocationManagerDelegate>
+@property CLLocationManager *place;
+@property NSArray<NSString *> *remembered;
+@property NSString *withoutPassword;
 @property NSWindow *sheet;
 @property NSTextField *cable, *message;
 @property NSComboBox *network;
@@ -226,13 +249,19 @@ static NSString *savedPassword(NSString *network) {
   self.known = @[];
   self.sheet = [[NSWindow alloc] initWithContentRect:NSMakeRect(0,0,440,372) styleMask:NSWindowStyleMaskTitled backing:NSBackingStoreBuffered defer:NO];
   self.sheet.releasedWhenClosed = NO;
+  self.sheet.preventsApplicationTerminationWhenModal = NO; // or an update could not replace the app
   [self label:adding ? @"Add a Wi-Fi network" : @"Connect your Touchstone" at:NSMakeRect(28,318,384,28) size:20 dim:NO];
   self.cable = [self label:@"" at:NSMakeRect(28,280,384,34) size:13 dim:YES];
   [self label:@"Wi-Fi name" at:NSMakeRect(28,248,384,18) size:13 dim:NO];
   self.network = [[NSComboBox alloc] initWithFrame:NSMakeRect(28,220,386,26)];
-  self.network.stringValue = adding ? @"" : CWWiFiClient.sharedWiFiClient.interface.ssid ?: @"";
-  self.network.placeholderString = adding ? @"The exact name" : @"The network this Mac is on";
-  [self label:@"Wi-Fi password" at:NSMakeRect(28,190,384,18) size:13 dim:NO];
+  self.network.placeholderString = @"Choose a network or type its name";
+  self.network.numberOfVisibleItems = 12;
+  self.remembered = macNetworks();
+  // macOS treats the name of the current Wi-Fi as a location, so it asks before telling.
+  self.place = [CLLocationManager new];
+  self.place.delegate = self;
+  if (!adding && self.place.authorizationStatus==kCLAuthorizationStatusNotDetermined) [self.place requestWhenInUseAuthorization];
+  [self label:@"Password (leave empty and this Mac fills it in)" at:NSMakeRect(28,190,384,18) size:13 dim:NO];
   self.password = [[NSSecureTextField alloc] initWithFrame:NSMakeRect(28,162,384,26)];
   for (NSTextField *field in @[self.network,self.password]) { field.font = [NSFont systemFontOfSize:14]; field.delegate = self; [self.sheet.contentView addSubview:field]; }
   self.login = [NSButton checkboxWithTitle:@"Open Touchstone when I log in, so notes keep arriving" target:nil action:nil];
@@ -241,12 +270,13 @@ static NSString *savedPassword(NSString *network) {
   self.login.hidden = adding;
   [self.sheet.contentView addSubview:self.login];
   self.message = [self label:adding ? @"Your Touchstone joins whichever network it knows and can find. Leave the password empty to use the one saved on this Mac; macOS asks you first." :
-    @"The password goes to your Touchstone through the cable. It stays on that device." at:NSMakeRect(28,70,384,48) size:12 dim:YES];
+    @"macOS asks before it shares the saved password. It goes to your Touchstone through the cable and stays there." at:NSMakeRect(28,70,384,48) size:12 dim:YES];
   self.spinner = [[NSProgressIndicator alloc] initWithFrame:NSMakeRect(28,26,18,18)];
   self.spinner.style = NSProgressIndicatorStyleSpinning;
   self.spinner.controlSize = NSControlSizeSmall;
   self.spinner.displayedWhenStopped = NO;
   [self.sheet.contentView addSubview:self.spinner];
+  [self offerNetworks];
   NSButton *later = [NSButton buttonWithTitle:adding ? @"Done" : @"Later" target:self action:@selector(close:)];
   later.frame = NSMakeRect(222,18,92,32);
   later.keyEquivalent = @"\e";
@@ -265,8 +295,8 @@ static NSString *savedPassword(NSString *network) {
   BOOL plugged = findDevice()!=nil;
   self.cable.stringValue = plugged ? @"✓ Found it on the cable." : @"Plug it into this Mac with the cable it came with.";
   self.cable.textColor = plugged ? NSColor.systemGreenColor : NSColor.secondaryLabelColor;
-  self.go.enabled = plugged && self.network.stringValue.length;
-  self.password.placeholderString = !self.adding && [self.known containsObject:self.network.stringValue] ? @"Your Touchstone already knows it" : @"";
+  self.go.enabled = plugged; // anything still missing is explained when it is pressed
+  self.password.placeholderString = !self.adding && [self.known containsObject:self.network.stringValue] ? @"Your Touchstone already knows it" : @"Filled in by this Mac after you approve";
   if (!plugged) self.asked = NO;
   else if (!self.asked) [self askForNetworks];
 }
@@ -282,13 +312,23 @@ static NSString *savedPassword(NSString *network) {
     dispatch_async(dispatch_get_main_queue(),^{
       self.working = NO;
       self.known = known;
-      [self.network removeAllItems];
-      [self.network addItemsWithObjectValues:known];
+      [self offerNetworks];
       if (!self.adding && !self.network.stringValue.length && inRange) self.network.stringValue = known[0]; // never one it cannot reach
       if (self.adding && known.count) self.message.stringValue = [@"Already on it: " stringByAppendingString:[known componentsJoinedByString:@", "]];
       [self update];
     });
   });
+}
+// This Mac's networks, with the one it is on already chosen.
+- (void)offerNetworks {
+  NSString *current = CWWiFiClient.sharedWiFiClient.interface.ssid;
+  NSString *typed = self.network.stringValue;
+  [self.network removeAllItems];
+  [self.network addItemsWithObjectValues:networkChoices(current,self.known,self.remembered)];
+  self.network.stringValue = typed.length || self.adding || !current ? typed : current;
+}
+- (void)locationManagerDidChangeAuthorization:(CLLocationManager *)manager {
+  dispatch_async(dispatch_get_main_queue(),^{ if (self.sheet.visible) { [self offerNetworks]; [self update]; } });
 }
 - (void)controlTextDidChange:(NSNotification *)note { [self update]; }
 - (void)comboBoxSelectionDidChange:(NSNotification *)note { dispatch_async(dispatch_get_main_queue(),^{ [self update]; }); }
@@ -316,15 +356,22 @@ static NSString *savedPassword(NSString *network) {
 - (void)connect:(id)sender {
   NSString *network = self.network.stringValue, *password = self.password.stringValue;
   NSString *wrong = checkNetwork(network,password);
-  if (wrong) { self.message.stringValue = wrong; return; }
+  if (wrong) { self.message.stringValue = wrong; self.message.textColor = NSColor.systemOrangeColor; return; }
+  self.message.textColor = NSColor.secondaryLabelColor;
   if (self.adding) { [self add:network password:password]; return; }
   self.working = YES;
   self.go.enabled = NO;
   [self.spinner startAnimation:nil];
   if (!pairKey(self.folder,true)) { self.message.stringValue = @"Couldn’t save the private key on this Mac."; self.working = NO; return; }
   if (self.began) self.began(); // start listening before the device calls
+  bool ask = !password.length && ![self.known containsObject:network] && ![self.withoutPassword isEqual:network];
   dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0),^{
-    NSString *problem = connectDevice(network,password,self.folder,^(NSString *stage) {
+    NSString *use = ask ? savedPassword(network) : password;
+    NSString *problem = nil;
+    if (!use) {
+      self.withoutPassword = network; // some networks really have none
+      problem = @"No saved password was approved. Type it, or press Connect again if this network has none.";
+    } else problem = connectDevice(network,use,self.folder,^(NSString *stage) {
       dispatch_async(dispatch_get_main_queue(),^{ self.message.stringValue = stage; });
     });
     dispatch_async(dispatch_get_main_queue(),^{

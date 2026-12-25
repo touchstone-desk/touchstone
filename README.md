@@ -13,7 +13,7 @@ The Mac app for your Touchstone, the small touch display on your desk. Type a th
    ```
 
 2. Plug your Touchstone into your Mac with the cable it came with.
-3. Type your Wi-Fi name and password in the window that opens, then choose **Connect**.
+3. A window called **Connect your Touchstone** opens. Choose your Wi-Fi; the one your Mac is on is already chosen if you allow the app to see it. Type the password, or leave it empty to use the one saved on your Mac, then choose **Connect**. If you don't see it, choose **Connect** at the top of the app.
 
 When it says **Connected**, unplug it and put it anywhere with power. Use the 2.4 GHz network if your router shows two. If macOS asks, allow Touchstone to accept connections and use your local network.
 
