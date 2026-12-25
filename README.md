@@ -36,6 +36,8 @@ Choose **Agents → Copy the command for Claude Code** (or Codex) in the app and
 
 > When you finish or need me, post it to my Touchstone.
 
+To have an agent design a screen, open it in the `Touchstone` folder in your home folder. The app keeps a complete guide there, in `AGENTS.md`, that Claude Code and Codex read by themselves.
+
 An agent can add notes, post its status, preview a screen and ask you a yes or no question. It cannot read your notes. Putting a screen on the display always asks you first.
 
 ## Make it yours

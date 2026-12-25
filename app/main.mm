@@ -181,8 +181,12 @@ static void setOrientation(bool portrait) {
   NSURL *folder = ownFolder(), *source = [NSBundle.mainBundle.resourceURL URLByAppendingPathComponent:@"design"];
   NSFileManager *files = NSFileManager.defaultManager;
   [files createDirectoryAtURL:folder withIntermediateDirectories:YES attributes:nil error:nil];
-  for (NSString *name in @[@"screen.cjs",@"README.md"])
-    [files copyItemAtURL:[source URLByAppendingPathComponent:name] toURL:[folder URLByAppendingPathComponent:name] error:nil];
+  for (NSString *name in @[@"screen.cjs",@"README.md",@"AGENTS.md",@"CLAUDE.md"]) {
+    NSURL *from = [source URLByAppendingPathComponent:name], *to = [folder URLByAppendingPathComponent:name];
+    // Guides follow the app. The design belongs to its owner.
+    if (![name isEqual:@"screen.cjs"] && ![[NSData dataWithContentsOfURL:from] isEqual:[NSData dataWithContentsOfURL:to]]) [files removeItemAtURL:to error:nil];
+    [files copyItemAtURL:from toURL:to error:nil];
+  }
   self.customModified = [self customDate];
   return [folder URLByAppendingPathComponent:@"screen.cjs"].path;
 }
@@ -199,9 +203,12 @@ static void setOrientation(bool portrait) {
 - (void)copyPrompt:(id)sender {
   NSString *file = [self prepareDesign];
   [self showLayout:@"custom"];
-  [self copy:[NSString stringWithFormat:@"Redesign the screen of my Touchstone, a small 800x480 touch display on my desk. Read \"%@/README.md\", then edit only \"%@\". "
-    "After each change run \"%@\" --check and fix anything it reports. The Touchstone app on this Mac previews every save, so don't send it to the device; I'll do that. What I want: ",
-    ownFolder().path,file,NSBundle.mainBundle.executablePath] say:@"Copied. Paste it into Claude Code or Codex and add what you want."];
+  [self copy:[NSString stringWithFormat:@"Redesign the screen of my Touchstone, a small 800x480 touch display on my desk. Read \"%@/AGENTS.md\" first and follow it, then edit only \"%@\". What I want: ",
+    ownFolder().path,file] say:@"Copied. Paste it into Claude Code or Codex and add what you want."];
+}
+- (void)showGuide:(id)sender {
+  [self prepareDesign];
+  [NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[[ownFolder() URLByAppendingPathComponent:@"AGENTS.md"]]];
 }
 - (void)copyAgent:(NSMenuItem *)sender {
   NSString *path = NSBundle.mainBundle.executablePath;
@@ -447,6 +454,8 @@ int main(int argc, const char **argv) {
     NSMenu *agents = menu(@"Agents");
     add(agents,@"Copy the command for Claude Code",controller,@selector(copyAgent:),@"").tag = 0;
     add(agents,@"Copy the command for Codex",controller,@selector(copyAgent:),@"").tag = 1;
+    [agents addItem:NSMenuItem.separatorItem];
+    add(agents,@"Show the guide for agents",controller,@selector(showGuide:),@"");
     [menu(@"Window") addItemWithTitle:@"Close" action:@selector(performClose:) keyEquivalent:@"w"];
 
     // Show what the device was last asked to show. A new owner starts with their own screen.
@@ -483,6 +492,7 @@ int main(int argc, const char **argv) {
       [agent start:folder controller:controller];
       [controller refreshNotesAfter:0];
     } else controller.status.stringValue = @"Your notes file can’t be read, so nothing will be changed.";
+    [controller prepareDesign]; // so an agent opened in ~/Touchstone finds its guide
     [controller.window makeKeyAndOrderFront:nil];
     [NSApp activateIgnoringOtherApps:YES];
     if (!pairKey(folder,false)) [connect showOn:controller.window adding:NO];

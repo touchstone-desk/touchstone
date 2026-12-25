@@ -35,6 +35,7 @@ static NSArray *agentTools() {
   auto text = ^(NSUInteger max) { return @{@"type":@"string",@"minLength":@1,@"maxLength":@(max)}; };
   NSDictionary *handle = @{@"type":@"string",@"pattern":@"^[a-f0-9]{32}$"}, *list = @{@"type":@"array",@"items":@{@"type":@"array"}};
   return @[
+    tool(@"get_guide",@"Read how to design for this display and use these tools. Read it before designing a screen.",@{},@[],YES),
     tool(@"get_screen",@"See what the app is previewing and whether the device is connected. No note text is returned.",@{},@[],YES),
     tool(@"add_note",@"Save one note the user asked for. It appears on the device.",@{@"text":text(160)},@[@"text"],NO),
     tool(@"post_status",@"Post or replace this agent's single status line on the device. Use waiting or blocked when you need the user.",
@@ -50,6 +51,12 @@ static NSArray *agentTools() {
 }
 
 static NSDictionary *callTool(NSURL *folder, NSString *name, NSDictionary *input) {
+  if ([name isEqual:@"get_guide"]) {
+    NSMutableString *guide = [NSMutableString string];
+    for (NSString *file in @[@"AGENTS.md",@"README.md"])
+      [guide appendFormat:@"%@\n\n",[NSString stringWithContentsOfURL:[NSBundle.mainBundle.resourceURL URLByAppendingPathComponent:[@"design/" stringByAppendingString:file]] encoding:NSUTF8StringEncoding error:nil] ?: @""];
+    return @{@"guide":guide,@"folder":ownFolder().path};
+  }
   if ([name isEqual:@"get_screen"]) return askApp(folder,@"screen",@{});
   if ([name isEqual:@"add_note"]) return askApp(folder,@"task",@{@"text":input[@"text"] ?: @""});
   if ([name isEqual:@"post_status"]) return askApp(folder,@"status",
@@ -75,7 +82,7 @@ static int runMCP(NSURL *folder) {
     NSDictionary *input = [request[@"params"] isKindOfClass:NSDictionary.class] ? request[@"params"] : @{}, *result = nil, *error = nil;
     if ([method isEqual:@"initialize"]) result = @{@"protocolVersion":input[@"protocolVersion"] ?: @"2025-06-18",@"capabilities":@{@"tools":@{}},
       @"serverInfo":@{@"name":@"touchstone",@"version":[NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"] ?: @"0"},
-      @"instructions":@"Touchstone is a small display on the user's desk. Post a status only when asked. Preview before publishing. An answer never authorises unrelated actions."};
+      @"instructions":@"Touchstone is a small display on the user's desk. Call get_guide before designing for it. Post a status only when asked. Preview before publishing. An answer never authorises unrelated actions."};
     else if ([method isEqual:@"ping"]) result = @{};
     else if ([method isEqual:@"tools/list"]) result = @{@"tools":agentTools()};
     else if ([method isEqual:@"tools/call"]) {

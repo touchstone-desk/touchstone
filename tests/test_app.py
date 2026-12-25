@@ -180,6 +180,9 @@ class AgentTests(Case):
                            ("preview_screen", dict(landscape=[["shell", "rm"]])), ("publish_screen", dict(preview_id="0" * 32)))
         self.assertEqual([False, False, False, False, True, True, False, True, True, True], [r["isError"] for r in replies])
         self.assertNotIn("stamps", json.dumps(replies))
+        guide = self.ask(("get_guide", {}))[0]["content"][0]["text"]
+        self.assertIn("800 × 480", guide)
+        self.assertIn("## Drawing", guide)
         rows = json.loads((self.folder / "inbox.json").read_text())
         self.assertEqual(["Claude Code · waiting · Can this go live?", "Buy stamps"], [r["text"] for r in rows])
         self.assertFalse((self.folder / "layout.request").exists())
