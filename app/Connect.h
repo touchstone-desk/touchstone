@@ -118,8 +118,8 @@ struct Cable {
       return;
     }
   }
-  // The networks it already knows, those in range first.
-  NSArray<NSString *> *networks() {
+  // The networks it already knows, those in range first, and how many of them those are.
+  NSArray<NSString *> *networks(NSUInteger *inRange = nullptr) {
     NSMutableArray *near = [NSMutableArray array], *others = [NSMutableArray array];
     send([@"NETWORKS?" dataUsingEncoding:NSASCIIStringEncoding]);
     for (NSDate *limit=[NSDate dateWithTimeIntervalSinceNow:9];limit.timeIntervalSinceNow>0;) {
@@ -128,6 +128,7 @@ struct Cable {
       if ([line hasPrefix:@"SLATE NETWORK - "]) [others addObject:[line substringFromIndex:16]];
       if ([line hasPrefix:@"SLATE NETWORKS "] || [line hasPrefix:@"SLATE PAIR "]) break; // the second is an older device
     }
+    if (inRange) *inRange = near.count;
     return [near arrayByAddingObjectsFromArray:others];
   }
 };
@@ -276,13 +277,14 @@ static NSString *savedPassword(NSString *network) {
   self.go.enabled = NO;
   dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0),^{
     NSArray *known = @[];
-    { Cable cable; if (!cable.open()) { cable.learnName(self.folder); known = cable.networks(); } }
+    NSUInteger inRange = 0;
+    { Cable cable; if (!cable.open()) { cable.learnName(self.folder); known = cable.networks(&inRange); } }
     dispatch_async(dispatch_get_main_queue(),^{
       self.working = NO;
       self.known = known;
       [self.network removeAllItems];
       [self.network addItemsWithObjectValues:known];
-      if (!self.adding && !self.network.stringValue.length && known.count) self.network.stringValue = known[0];
+      if (!self.adding && !self.network.stringValue.length && inRange) self.network.stringValue = known[0]; // never one it cannot reach
       if (self.adding && known.count) self.message.stringValue = [@"Already on it: " stringByAppendingString:[known componentsJoinedByString:@", "]];
       [self update];
     });

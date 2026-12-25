@@ -254,6 +254,8 @@ class CableTests(unittest.TestCase):
     def test_networks_are_listed_and_added(self):
         replies = ["SLATE NETWORK - Far away".encode(), "SLATE NETWORK * Caf\u00e9 Home".encode(), b"SLATE NETWORKS 2"]
         self.assertEqual(["Caf\u00e9 Home", "Far away", "Done"], self.connect(replies, mode=["list"]))
+        self.assertEqual("1 in range", self.connect(replies, mode=["suggest"])[-2])
+        self.assertEqual("0 in range", self.connect(replies[:1] + replies[2:], mode=["suggest"])[-2])
         self.assertEqual(["Done"], self.connect([b"SLATE NETWORK OK"], mode=["add"]))
         self.assertEqual({"cmd": "wifi", "ssid": "Home \u2019s Wi-Fi", "password": 'p"a/ss\\word1'}, json.loads(self.sent))
         self.assertIn("room for five", self.connect([b"SLATE NETWORK ERROR"], mode=["add"])[-1])

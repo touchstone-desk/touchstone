@@ -330,7 +330,13 @@ static int runCommand(NSArray<NSString *> *words) {
     if (words.count>2) { // list, or add
       NSString *result = nil;
       if ([words[2] isEqual:@"add"]) result = addNetwork(@(network.c_str()),@(password.c_str()));
-      else { Cable cable; result = cable.open(); for (NSString *name in result ? @[] : cable.networks()) puts(name.UTF8String); }
+      else {
+        Cable cable;
+        NSUInteger inRange = 0;
+        result = cable.open();
+        for (NSString *name in result ? @[] : cable.networks(&inRange)) puts(name.UTF8String);
+        if ([words[2] isEqual:@"suggest"]) printf("%lu in range\n",(unsigned long)inRange);
+      }
       puts(result ? result.UTF8String : "Done");
       return result!=nil;
     }
