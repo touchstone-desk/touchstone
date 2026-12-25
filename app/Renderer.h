@@ -12,6 +12,7 @@ static NSString *lastClock;
 static NSData *currentLayout;
 static NSMutableDictionary *sessionFlags;
 #include "Inbox.h"
+static void (^buttonPressed)(NSString *name); // a send: button, here or on the device
 
 static const lv_font_t *typeface(int n) {
   switch(n) {
@@ -170,7 +171,8 @@ static void clickLayout(int x, int y) {
     tickLayout();
     NSString *key = [action componentsSeparatedByString:@":"].lastObject;
     NSUInteger note = [action containsString:@":"] ? noteIndex(key) : NSNotFound;
-    if ([action isEqual:@"reset"]) { deadline=0; remaining=1500; }
+    if ([action hasPrefix:@"send:"]) { [flags addObject:key]; if (buttonPressed) buttonPressed(key); }
+    else if ([action isEqual:@"reset"]) { deadline=0; remaining=1500; }
     else if ([action isEqual:@"timer"]) {
       if (!remaining) remaining=1500;
       deadline = deadline ? 0 : nowSeconds()+remaining;

@@ -360,13 +360,20 @@ static int runCommand(NSArray<NSString *> *words) {
     DeviceLink *link = [DeviceLink new];
     link.folder = folder;
     SlateAgent *host = [SlateAgent new];
-    if ([command isEqual:@"--test-link"]) assert([link start]);
-    else {
+    if ([command isEqual:@"--test-link"]) {
+      link.tapped = ^(NSString *what) {
+        NSURL *log = [folder URLByAppendingPathComponent:@"taps.txt"];
+        NSString *old = [NSString stringWithContentsOfURL:log encoding:NSUTF8StringEncoding error:nil] ?: @"";
+        [[old stringByAppendingFormat:@"%@\n",what] writeToURL:log atomically:YES encoding:NSUTF8StringEncoding error:nil];
+      };
+      assert([link start]);
+    } else {
       assert(loadInbox([folder URLByAppendingPathComponent:@"inbox.json"]));
       DeskController *desk = [DeskController new];
       desk.publishButton = [NSButton new];
       [desk showLayout:@"founder"];
       assert([host start:folder controller:desk]);
+      [NSTimer scheduledTimerWithTimeInterval:3 repeats:NO block:^(NSTimer *) { [host press:@"approve"]; }];
     }
     [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:30]];
     return 0;
@@ -474,6 +481,16 @@ int main(int argc, const char **argv) {
       BOOL on = [@[@"connected",@"delivered",@"layout_applied",@"layout_rejected"] containsObject:event];
       controller.window.title = on ? @"Touchstone · Connected" : [event isEqual:@"unavailable"] ?
         @"Touchstone · Another copy is running" : @"Touchstone · Looking for your device";
+    };
+    // What is tapped on the display counts the same as a click here.
+    buttonPressed = ^(NSString *name) { [agent press:name]; };
+    link.tapped = ^(NSString *what) {
+      NSArray *parts = [what componentsSeparatedByString:@":"];
+      NSUInteger note = noteIndex(parts[1]);
+      if ([parts[0] isEqual:@"send"]) { buttonPressed(parts[1]); controller.status.stringValue = [@"Pressed on your Touchstone: " stringByAppendingString:parts[1]]; }
+      else if (note==NSNotFound) return;
+      else if ([parts[0] isEqual:@"go"]) setNow(note);
+      else setDone(note,[parts[0] isEqual:@"set"]);
     };
     controller.connect = ^(BOOL adding) { [connect showOn:controller.window adding:adding]; };
     connect.began = ^{ [link start]; };

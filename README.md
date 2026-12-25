@@ -24,11 +24,11 @@ Needs macOS 13 or later, on an Apple or Intel Mac. Run the same line again to up
 ## Use it
 
 - **Catch a thought.** Press **⌘D** anywhere, type a line and press Return.
-- **Close it.** Tick it in the app. It leaves the list after five seconds, so a slip can be undone.
-- **Pick what you're doing.** Click a note in the app and it moves to *Doing now*.
+- **Close it.** Tick it on your Touchstone or in the app. It leaves the list after five seconds, so a slip can be undone.
+- **Pick what you're doing.** Tap a note and it moves to *Doing now*.
 - **Keep the app open.** Close its window if you like. Your Touchstone shows the last notes while your Mac sleeps.
 
-While Touchstone is open, ⌘D belongs to it, including in your browser. Ticks and picks made on the display itself stay there until the next update.
+While Touchstone is open, ⌘D belongs to it, including in your browser.
 
 ## Hear from your agents
 
@@ -38,7 +38,7 @@ Choose **Agents → Copy the command for Claude Code** (or Codex) in the app and
 
 To have an agent design a screen, open it in the `Touchstone` folder in your home folder. The app keeps a complete guide there, in `AGENTS.md`, that Claude Code and Codex read by themselves.
 
-An agent can add notes, post its status, preview a screen and ask you a yes or no question. It cannot read your notes. Putting a screen on the display always asks you first.
+An agent can add notes, post its status, preview a screen and ask you a yes or no question. A screen can also have buttons that answer an agent when you press them on your Touchstone. It cannot read your notes. Putting a screen on the display always asks you first.
 
 ## Make it yours
 

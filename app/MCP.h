@@ -43,9 +43,12 @@ static NSArray *agentTools() {
       @[@"agent",@"state",@"detail"],NO),
     tool(@"preview_screen",@"Preview a screen on the Mac. Nothing reaches the device. Give drawing commands for an 800x480 canvas, for example "
       "[[\"page\",\"home\",\"#112233\"],[\"text\",24,30,320,\"Hello\",24,\"#ffffff\"],[\"box\",24,80,200,60,\"#d0f678\",12],[\"hit\",24,80,200,60,\"timer\"]]. "
-      "Also line(points,color,weight) and hit actions go:page, toggle:flag, set:flag, clear:flag, timer and reset. Text sizes are 14, 18, 20, 24, 32, 40 and 48.",
+      "Also line(points,color,weight) and hit actions go:page, toggle:flag, set:flag, clear:flag, send:name (see get_taps), timer and reset. Text sizes are 14, 18, 20, 24, 32, 40 and 48.",
       @{@"landscape":list,@"portrait":list},@[@"landscape"],NO),
     tool(@"publish_screen",@"Ask the user on their Mac to put the current preview on the device.",@{@"preview_id":handle},@[@"preview_id"],NO),
+    tool(@"get_taps",@"Read buttons the user pressed on the display: any hit area whose action is send:name. Call once to learn `latest`, "
+      "then call again with after set to it and wait_seconds up to 50 to be told as soon as one is pressed.",
+      @{@"after":@{@"type":@"integer",@"minimum":@0},@"wait_seconds":@{@"type":@"integer",@"minimum":@0,@"maximum":@50}},@[],YES),
     tool(@"ask_user",@"Ask the user one yes or no question on their Mac. The answer performs no action.",@{@"question":text(240)},@[@"question"],NO),
     tool(@"get_answer",@"Read the result of publish_screen or ask_user. Pending is not consent.",@{@"request_id":handle},@[@"request_id"],YES)];
 }
@@ -56,6 +59,15 @@ static NSDictionary *callTool(NSURL *folder, NSString *name, NSDictionary *input
     for (NSString *file in @[@"AGENTS.md",@"README.md"])
       [guide appendFormat:@"%@\n\n",[NSString stringWithContentsOfURL:[NSBundle.mainBundle.resourceURL URLByAppendingPathComponent:[@"design/" stringByAppendingString:file]] encoding:NSUTF8StringEncoding error:nil] ?: @""];
     return @{@"guide":guide,@"folder":ownFolder().path};
+  }
+  if ([name isEqual:@"get_taps"]) {
+    NSNumber *after = [input[@"after"] isKindOfClass:NSNumber.class] ? input[@"after"] : @0;
+    NSDate *limit = [NSDate dateWithTimeIntervalSinceNow:[input[@"wait_seconds"] isKindOfClass:NSNumber.class] ? MIN(50,[input[@"wait_seconds"] doubleValue]) : 0];
+    for (;;) {
+      NSDictionary *reply = askApp(folder,@"taps",@{@"after":after});
+      if (reply[@"error"] || [reply[@"taps"] count] || limit.timeIntervalSinceNow<=0) return reply;
+      usleep(400000);
+    }
   }
   if ([name isEqual:@"get_screen"]) return askApp(folder,@"screen",@{});
   if ([name isEqual:@"add_note"]) return askApp(folder,@"task",@{@"text":input[@"text"] ?: @""});

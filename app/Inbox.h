@@ -31,8 +31,20 @@ static bool saveInbox(NSArray *rows) {
   return true;
 }
 
+// Number any new rows, oldest first.
+static NSArray *numbered(NSArray *rows) {
+  NSInteger next = 0;
+  for (NSDictionary *row in rows) if ([row[@"n"] isKindOfClass:NSNumber.class]) next = MAX(next,[row[@"n"] integerValue]+1);
+  NSMutableArray *out = [rows mutableCopy];
+  for (NSUInteger i=out.count;i-->0;) if (![out[i][@"n"] isKindOfClass:NSNumber.class]) {
+    NSMutableDictionary *row = [out[i] mutableCopy];
+    row[@"n"] = @(next++);
+    out[i] = row;
+  }
+  return out;
+}
 static bool editNotes(NSArray *rows, bool closing) {
-  if (!saveInbox(rows)) return false;
+  if (!saveInbox(numbered(rows))) return false;
   if (inboxChanged) inboxChanged(closing);
   return true;
 }
@@ -54,14 +66,16 @@ static bool setNow(NSUInteger index) {
   }
   return editNotes(rows,false);
 }
-// Layouts name a note by its place from the oldest end, which new captures never change.
+// Layouts name a note by its number, which it keeps for life. A tap can arrive long after the
+// screen was drawn and must still find the right note.
 static NSUInteger noteIndex(NSString *key) {
   NSScanner *scan = [NSScanner scannerWithString:key];
   scan.charactersToBeSkipped = nil;
-  NSInteger place;
-  if (![scan scanString:@"note-" intoString:nil] || ![scan scanInteger:&place] || !scan.atEnd ||
-      place<0 || place>=(NSInteger)captures.count) return NSNotFound;
-  return captures.count-1-place;
+  NSInteger number;
+  if (![scan scanString:@"note-" intoString:nil] || ![scan scanInteger:&number] || !scan.atEnd || number<0) return NSNotFound;
+  return [captures indexOfObjectPassingTest:^BOOL(NSDictionary *row, NSUInteger, BOOL *) {
+    return [row[@"n"] isKindOfClass:NSNumber.class] && [row[@"n"] integerValue]==number;
+  }];
 }
 // Notes saved before times were recorded are at least as old as the last save.
 static bool stampInbox() {
@@ -70,13 +84,14 @@ static bool stampInbox() {
   bool missing = false;
   for (NSDictionary *item in captures) {
     NSMutableDictionary *row = [item mutableCopy];
+    if (![row[@"n"] isKindOfClass:NSNumber.class]) missing = true;
     if (![row[@"at"] isKindOfClass:NSNumber.class]) {
       row[@"at"] = @((long long)(saved ?: NSDate.date).timeIntervalSince1970);
       missing = true;
     }
     [rows addObject:row];
   }
-  return !missing || saveInbox(rows);
+  return !missing || saveInbox(numbered(rows));
 }
 
 static NSString *addCapture(NSString *input) {

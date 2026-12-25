@@ -13,8 +13,8 @@ function inbox() {
   const rows = JSON.parse(text || '[]')
   if (!Array.isArray(rows) || rows.some(r=>typeof r?.text!=='string' || typeof r.done!=='boolean'))
     throw Error('The notes file is not a list of notes')
-  // New notes go to the front, so counting from the end gives each one a lasting name.
-  return rows.map((row,i)=>({row,place:rows.length-1-i,at:Number.isFinite(row.at)?row.at*1000:saved})).filter(({row})=>!row.done)
+  // Each note keeps its number for life, so a late tap still finds it.
+  return rows.map((row,i)=>({row,place:Number.isInteger(row.n)?row.n:rows.length-1-i,at:Number.isFinite(row.at)?row.at*1000:saved})).filter(({row})=>!row.done)
 }
 
 // [{id, text, days, now}] with the oldest first

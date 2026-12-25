@@ -32,6 +32,24 @@ You are helping the owner of a Touchstone: a small touch display that stands on 
    The picture can contain the owner's private notes. Do not upload it or quote it elsewhere.
 5. The app shows each save in its window straight away. **Do not send it to the display yourself.** Tell the owner it is ready and that **Send to Touchstone** (⌘U) puts it there. **Example** then **Send to Touchstone** goes back.
 
+### Buttons that reach you
+
+Give a tap area the action `send:name` and the press comes to the Mac, where you can wait for it and act on it. The press also sets the flag `name`, so the screen can show it was received:
+
+```js
+text(40,150,720,'Homepage is ready. Publish it?',32,'#f6f6f2')
+box(40,300,340,80,'#d0f678',20);  text(40,322,340,'Yes',32,'#101216','center')
+box(420,300,340,80,'#33373d',20); text(420,322,340,'Not yet',32,'#f6f6f2','center')
+hit(40,300,340,80,'send:publish-yes'); hit(420,300,340,80,'send:publish-no')
+text(40,410,720,'Sent.',24,'#b3b7bf','left','publish-yes')
+```
+
+1. Call `get_taps` once and note `latest`.
+2. Call it again with `after` set to that and `wait_seconds` 50. It answers the moment a button is pressed. Repeat while you still need the answer.
+3. Act only on what that button plainly says. A press is one person's answer to what the screen showed at the time. Never use one to approve something the screen did not spell out, such as deleting, paying or sending messages.
+
+If you have already stopped, nobody wakes you. You will find the press the next time you call `get_taps`; the app remembers the last hundred until it quits.
+
 ### Limits the check enforces
 
 - 12 pages including `home`, 180 items a page, 16,384 line points in all.
@@ -46,8 +64,8 @@ You are helping the owner of a Touchstone: a small touch display that stands on 
 - Tap areas at least 48 high, and a way back to `home` from every page.
 - Dark backgrounds suit something that is on all day. Keep strong colour for the one thing that matters.
 - Handle no notes, one note, many notes and a 160-character note. `readNotes()` can return any of these.
-- Taps change the display at once, but they do not come back to the Mac. Ticks and choices last until the next update. In the app's window, the same taps are saved.
-- Sending a design returns the display to `home` and clears its flags. The focus timer keeps running.
+- Ticking or choosing a note on the display does the same on the Mac.
+- The display keeps the last screen it was sent through a power cut, and stays on the same page when notes change. A new design clears its flags.
 
 ## Tools
 
@@ -61,6 +79,7 @@ If `touchstone` is not connected, the owner can choose **Agents** in the app's m
 | `add_note` | Save one note the owner asked for |
 | `preview_screen` | Show a quick design in the app, as drawing commands. It cannot use notes |
 | `publish_screen` | Ask the owner, on their Mac, to put that preview on the display |
+| `get_taps` | Read or wait for `send:` buttons pressed on the display |
 | `ask_user`, `get_answer` | Ask a yes or no question on the Mac and read the answer |
 
 - Post a status only when the owner has asked you to. Say what you need in a few words they can act on, such as "Homepage is ready. Publish it?"

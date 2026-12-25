@@ -12,7 +12,7 @@ module.exports = ({landscape,portrait}) => api => {
   for (const [op,...args] of commands) {
     if (typeof op!=='string' || !Object.hasOwn(bounds,op) || args.length<bounds[op][0] || args.length>bounds[op][1]) throw Error('Unknown command or wrong number of values: '+op)
     if (strings[op].some(i=>i<args.length && typeof args[i]!=='string')) throw Error('Expected text in '+op)
-    if (op==='hit' && (!/^(timer|reset|(?:go|toggle|set|clear):.+)$/.test(args[4]) || /:(note-|design-)/.test(args[4]))) throw Error('Use go, toggle, set, clear, timer or reset')
+    if (op==='hit' && (!/^(timer|reset|(?:go|toggle|set|clear|send):.+)$/.test(args[4]) || /:(note-|design-)/.test(args[4]))) throw Error('Use go, toggle, set, clear, send, timer or reset')
     if (op==='text' && /\{(capture|total)/.test(args[3])) throw Error('Notes are private')
     api[op](...args)
   }

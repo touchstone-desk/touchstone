@@ -38,6 +38,8 @@ static NSDictionary *agentStatus(NSDictionary *request) {
 @property NSURL *folder;
 @property NSString *session;
 @property NSMutableDictionary *answers;
+@property NSMutableArray<NSDictionary *> *taps;
+@property long long lastTap;
 @property NSString *previewID;
 @property NSData *previewData;
 @property NSString *previewName;
@@ -110,10 +112,22 @@ static NSDictionary *agentStatus(NSDictionary *request) {
   }];
   return @{@"request_id":key,@"status":@"pending",@"answer_on":@"Mac"};
 }
+// Buttons the owner pressed, for any agent waiting on them. The last hundred are remembered.
+- (void)press:(NSString *)name {
+  NSDateFormatter *format=[NSDateFormatter new];
+  format.dateFormat=@"HH:mm:ss";
+  [self.taps addObject:@{@"id":@(++self.lastTap),@"button":name,@"at":[format stringFromDate:NSDate.date]}];
+  if (self.taps.count>100) [self.taps removeObjectAtIndex:0];
+}
 - (NSDictionary *)handle:(NSDictionary *)req {
   NSString *op=req[@"op"];
   DeskController *desk=self.desk;
   if ([op isEqual:@"screen"]) return self.screen;
+  if ([op isEqual:@"taps"]) {
+    long long after=[req[@"after"] isKindOfClass:NSNumber.class] ? [req[@"after"] longLongValue] : 0;
+    return @{@"latest":@(self.lastTap),@"taps":[self.taps filteredArrayUsingPredicate:
+      [NSPredicate predicateWithBlock:^BOOL(NSDictionary *tap, NSDictionary *) { return [tap[@"id"] longLongValue]>after; }]]};
+  }
   if ([op isEqual:@"answer"]) {
     NSString *key=req[@"request"];
     if (!agentLine(key,32) || !self.answers[key]) return agentError(@"Unknown or expired request.");
@@ -164,6 +178,7 @@ static NSDictionary *agentStatus(NSDictionary *request) {
 - (BOOL)start:(NSURL *)dir controller:(DeskController *)controller {
   self.desk=controller;
   self.answers=[NSMutableDictionary dictionary];
+  self.taps=[NSMutableArray array];
   self.session=agentToken();
   self.folder=[dir URLByAppendingPathComponent:@"agent" isDirectory:YES];
   NSFileManager *fm=NSFileManager.defaultManager;

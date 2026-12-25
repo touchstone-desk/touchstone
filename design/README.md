@@ -32,7 +32,7 @@ The screen is 800 × 480, measured from the top left. Whole numbers only. Later 
 - `line([[x, y], [x, y], …], colour, weight = 1)` joins 2 to 128 points.
 - `hit(x, y, width, height, action, when = '')` makes an area you can tap. Make it at least 48 high.
 
-**Actions:** `go:page`, `toggle:flag`, `set:flag`, `clear:flag`, `timer` (start or pause) and `reset` (25 minutes).
+**Actions:** `go:page`, `toggle:flag`, `set:flag`, `clear:flag`, `send:name` (tells agents on the Mac), `timer` (start or pause) and `reset` (25 minutes).
 
 **Flags:** `when` shows an item only while a flag is set, or put `!` in front for the opposite. A tap changes a flag at once on the device. Sending a new design clears them.
 
@@ -49,6 +49,6 @@ const {wrap, fit, clip, measure} = require('./text.cjs')
 - `readNotes()` gives open notes, oldest first: `{id, text, days, now}`.
 - `readAgents()` gives agent updates, those that need you first: `{id, name, state, detail, waiting, since}`.
 - Put `hit(0,0,1,1,liveMark(__filename),'design')` on the home page to have the app keep the device up to date as notes change.
-- Naming a tap `toggle:` plus a note's id ticks that note off. Naming a page with a note's id makes opening it choose that note as the one you're doing. In the Mac window both are saved. On the device they last until the next update.
+- Naming a tap `toggle:` plus a note's id ticks that note off. Naming a page with a note's id makes opening it choose that note as the one you're doing. It works the same on the display and in the app's window.
 
 A design can only draw. It cannot open files, run programs or use the network.

@@ -114,10 +114,17 @@ static void runTests() {
     ofItemAtPath:file.path error:nil]);
   assert(loadInbox(file) && stampInbox() && loadInbox(file));
   assert([captures[0][@"at"] isEqual:@1000] && [captures[1][@"at"] isEqual:@5]);
+  // A note keeps its number when others come and go, so a late tap cannot hit its neighbour.
+  assert([[@"[{\"text\":\"C\",\"done\":false},{\"text\":\"B\",\"done\":false},{\"text\":\"A\",\"done\":false}]"
+    dataUsingEncoding:NSUTF8StringEncoding] writeToURL:file atomically:YES] && loadInbox(file) && stampInbox());
+  NSMutableArray *without = [captures mutableCopy];
+  [without removeObjectAtIndex:1];
+  assert(noteIndex(@"note-2")==0 && noteIndex(@"note-0")==2 && editNotes(without,false) && !addCapture(@"D"));
+  assert(noteIndex(@"note-1")==NSNotFound && noteIndex(@"note-2")==1 && noteIndex(@"note-3")==0 && [captures[0][@"text"] isEqual:@"D"]);
   inboxChanged = nil;
   assert([NSFileManager.defaultManager removeItemAtURL:file error:nil]);
   inboxFile=nil;
-  assert(addCapture(@"No storage") && captures.count==2);
+  assert(addCapture(@"No storage") && captures.count==3);
 
   // Text for the device is plain, and a user's own design is checked before it is used.
   assert([plainText(@"“Café” — next…") isEqual:@"\"Cafe\" - next..."]);

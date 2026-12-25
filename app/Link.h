@@ -50,6 +50,7 @@ static dispatch_data_t linkBytes(NSData *data) {
 @interface DeviceLink : NSObject
 @property NSURL *folder;
 @property(copy) void (^changed)(NSString *event);
+@property(copy) void (^tapped)(NSString *what);
 @property(readonly) BOOL listening;
 - (BOOL)start;
 - (void)stop;
@@ -67,6 +68,7 @@ static dispatch_data_t linkBytes(NSData *data) {
   long long seq, pendingSeq, revision, sentRevision, ackedRevision;
   NSTimeInterval sentAt;
   bool looked;
+  NSMutableArray<NSString *> *seenTaps;
 }
 - (BOOL)listening { return listener!=nil; }
 - (NSURL *)file:(NSString *)name { return [self.folder URLByAppendingPathComponent:name]; }
@@ -190,13 +192,31 @@ static dispatch_data_t linkBytes(NSData *data) {
   });
 }
 
+// "TAP 41 set:note-3". Confirm every copy, but act on each only once.
+- (bool)takeTap:(NSString *)line {
+  NSArray *parts = [line componentsSeparatedByString:@" "];
+  if (parts.count!=3 || [line rangeOfString:@"^TAP [0-9]{1,10} (send|set|clear|go):[a-z][a-z0-9_-]{0,31}$" options:NSRegularExpressionSearch].location==NSNotFound) return false;
+  nw_connection_send(device,linkBytes([[NSString stringWithFormat:@"GOT %@\n",parts[1]] dataUsingEncoding:NSASCIIStringEncoding]),
+    NW_CONNECTION_DEFAULT_MESSAGE_CONTEXT,true,^(nw_error_t) {});
+  if (!seenTaps) seenTaps = [NSMutableArray array];
+  if ([seenTaps containsObject:parts[1]]) return true;
+  [seenTaps addObject:parts[1]];
+  if (seenTaps.count>64) [seenTaps removeObjectAtIndex:0];
+  NSString *what = parts[2];
+  dispatch_async(dispatch_get_main_queue(),^{ if (self.tapped) self.tapped(what); });
+  return true;
+}
 - (bool)readReplies {
-  if (received.length>128) return false;
+  if (received.length>2048) return false;
   for (;;) {
     NSRange end = [received rangeOfData:[NSData dataWithBytes:"\n" length:1] options:0 range:NSMakeRange(0,received.length)];
     if (end.location==NSNotFound) return true;
     NSString *line = [[NSString alloc] initWithData:[received subdataWithRange:NSMakeRange(0,end.location)] encoding:NSASCIIStringEncoding];
     [received replaceBytesInRange:NSMakeRange(0,NSMaxRange(end)) withBytes:nullptr length:0];
+    if ([line hasPrefix:@"TAP "]) {
+      if (![self takeTap:line]) return false;
+      continue;
+    }
     bool yes = [line isEqual:[NSString stringWithFormat:@"ACK %lld",pendingSeq]];
     bool no = [line isEqual:[NSString stringWithFormat:@"NACK %lld",pendingSeq]];
     if (!pendingSeq || (!yes && !(no && pendingLayout))) return false;
@@ -278,7 +298,7 @@ static dispatch_data_t linkBytes(NSData *data) {
   format.dateFormat = @"EEE, MMM d";
   pendingSeq = ++seq;
   sentRevision = revision;
-  NSDictionary *update = @{@"v":@1,@"seq":@(seq),@"time":clock,@"date":[format stringFromDate:NSDate.date],@"rows":rows ?: @[]};
+  NSDictionary *update = @{@"v":@1,@"seq":@(seq),@"time":clock,@"date":[format stringFromDate:NSDate.date],@"rows":rows ?: @[],@"taps":@YES};
   NSMutableData *packet = [[NSJSONSerialization dataWithJSONObject:update options:NSJSONWritingWithoutEscapingSlashes error:nil] mutableCopy];
   [packet appendBytes:"\n" length:1];
   [self send:packet];

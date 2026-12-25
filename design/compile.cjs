@@ -40,7 +40,7 @@ module.exports = function compile(design) {
         add('line',0,0,w,h,{points,color,weight})
       },
       hit(x,y,w,h,action,when='') {
-        check(/^(inbox|priorities|older|newer|complete[012]|timer|reset|(?:go|toggle|set|clear):[a-z][a-z0-9_-]{0,31})$/.test(action),'Invalid action '+action)
+        check(/^(inbox|priorities|older|newer|complete[012]|timer|reset|(?:go|toggle|set|clear|send):[a-z][a-z0-9_-]{0,31})$/.test(action),'Invalid action '+action)
         add('hit',x,y,w,h,{action,when})
       }
     })

@@ -102,7 +102,8 @@ class LinkTests(Case):
     def test_notes_arrive_and_follow_changes(self):
         device = self.connect()
         first = device.update()
-        self.assertEqual({"v", "seq", "time", "date", "rows"}, set(first))
+        self.assertEqual({"v", "seq", "time", "date", "rows", "taps"}, set(first))
+        self.assertIs(True, first["taps"])
         self.assertRegex(first["time"], r"^[0-2]\d:[0-5]\d$")
         self.assertLessEqual(len(first["date"]), 17)
         self.assertEqual([("Cafe - next", False), ("Old", True)], [(r["text"], r["done"]) for r in first["rows"]])
@@ -117,6 +118,20 @@ class LinkTests(Case):
         self.assertFalse(select.select([device.link], [], [], .6)[0])
         self.notes(*({"text": "/" * 160, "done": False} for _ in range(30)))
         self.assertEqual(12, len(device.update()["rows"]))
+
+    def test_taps_are_confirmed_and_acted_on_once(self):
+        device = self.connect()
+        device.update()
+        for line in (b"TAP 7 send:approve\n", b"TAP 8 set:note-3\n", b"TAP 7 send:approve\n", b"TAP 9 go:note-1\n"):
+            device.link.sendall(line)
+            self.assertEqual(b"GOT " + line.split()[1] + b"\n", device.read())
+        wait(lambda: (self.folder / "taps.txt").exists() and len((self.folder / "taps.txt").read_text().split()) == 3)
+        self.assertEqual(["send:approve", "set:note-3", "go:note-1"], (self.folder / "taps.txt").read_text().split())
+        self.notes({"text": "Still in step", "done": False})
+        self.assertEqual("Still in step", device.update()["rows"][0]["text"])
+        device.link.sendall(b"TAP 10 shell:rm\n")
+        with self.assertRaises((ssl.SSLError, ConnectionError, OSError)):
+            device.read()
 
     def test_wrong_key_or_name_is_refused(self):
         self.connect().update()
@@ -186,6 +201,13 @@ class AgentTests(Case):
         rows = json.loads((self.folder / "inbox.json").read_text())
         self.assertEqual(["Claude Code · waiting · Can this go live?", "Buy stamps"], [r["text"] for r in rows])
         self.assertFalse((self.folder / "layout.request").exists())
+
+    def test_an_agent_can_wait_for_a_button(self):
+        wait(lambda: (self.folder / "agent/session").exists())
+        none, pressed = self.ask(("get_taps", {}), ("get_taps", dict(after=0, wait_seconds=20)))
+        self.assertEqual({"latest": 0, "taps": []}, json.loads(none["content"][0]["text"]))
+        reply = json.loads(pressed["content"][0]["text"])
+        self.assertEqual((1, "approve"), (reply["latest"], reply["taps"][0]["button"]))
 
     def test_the_app_must_be_open(self):
         wait(lambda: (self.folder / "agent/session").exists())
